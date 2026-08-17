@@ -17,25 +17,6 @@ import { AdminNavigationLinks } from "./admin-navigation-links";
 export function AdminSidebar() {
   return (
     <Sidebar side="left" collapsible="icon" className="border-r">
-      <SidebarHeader className="border-b">
-        <Link
-          href="/adminphs/dashboard"
-          className="flex min-h-14 items-center gap-3 px-2"
-        >
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-background">
-            <ShieldCheck className="size-5" aria-hidden="true" />
-          </div>
-
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">PHS</p>
-
-            <p className="truncate text-xs text-muted-foreground">
-              Panel administratora
-            </p>
-          </div>
-        </Link>
-      </SidebarHeader>
-
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Nawigacja</SidebarGroupLabel>
