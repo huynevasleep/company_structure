@@ -1,0 +1,246 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ======================================================
+// ENUMS
+// ======================================================
+
+/// Dùng để đảm bảo các bảng singleton chỉ có duy nhất một record.
+/// Ví dụ: chỉ có 1 AdminCredential và 1 SiteSetting.
+enum SingletonKey {
+  PRIMARY
+}
+
+/// Trạng thái của trang tĩnh.
+enum StaticPageStatus {
+  DRAFT
+  PUBLISHED
+}
+
+// ======================================================
+// ADMIN
+// ======================================================
+
+/// Tài khoản quản trị duy nhất của hệ thống.
+///
+/// Không có User, Role, Permission hay chức năng tạo admin thứ hai.
+/// SingletonKey chỉ có duy nhất giá trị PRIMARY.
+model AdminCredential {
+  key SingletonKey @id @default(PRIMARY)
+
+  username     String @unique @db.VarChar(100)
+  passwordHash String @db.VarChar(255)
+
+  isActive Boolean @default(true)
+
+  lastLoginAt       DateTime? @db.Timestamptz(3)
+  passwordChangedAt DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  sessions      AdminSession[]
+  loginAttempts LoginAttempt[]
+}
+
+// ======================================================
+// ADMIN SESSION
+// ======================================================
+
+/// Session đăng nhập của admin.
+///
+/// Database không lưu raw session token.
+/// Sau này raw token trong cookie sẽ được hash trước khi lưu vào tokenHash.
+model AdminSession {
+  id String @id @default(cuid())
+
+  tokenHash String @unique @db.VarChar(64)
+
+  adminKey SingletonKey @default(PRIMARY)
+
+  expiresAt  DateTime  @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  lastUsedAt DateTime? @db.Timestamptz(3)
+
+  ipHash    String? @db.VarChar(64)
+  userAgent String? @db.VarChar(500)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  admin AdminCredential @relation(fields: [adminKey], references: [key], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([adminKey, expiresAt])
+  @@index([expiresAt])
+  @@index([revokedAt])
+}
+
+// ======================================================
+// LOGIN ATTEMPT
+// ======================================================
+
+/// Lưu lịch sử các lần thử đăng nhập.
+///
+/// Dùng cho:
+/// - rate limiting
+/// - chống brute-force
+/// - audit security
+///
+/// Không cần lưu IP hoặc username dạng raw.
+model LoginAttempt {
+  id BigInt @id @default(autoincrement())
+
+  adminKey SingletonKey @default(PRIMARY)
+
+  ipHash         String? @db.VarChar(64)
+  identifierHash String? @db.VarChar(64)
+  userAgent      String? @db.VarChar(500)
+
+  successful Boolean @default(false)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  admin AdminCredential @relation(fields: [adminKey], references: [key], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([adminKey, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([identifierHash, createdAt])
+  @@index([successful, createdAt])
+}
+
+// ======================================================
+// SITE SETTING
+// ======================================================
+
+/// Cấu hình chung toàn website.
+///
+/// Đây cũng là singleton vì một website chỉ cần một bộ site settings.
+model SiteSetting {
+  key SingletonKey @id @default(PRIMARY)
+
+  siteName String @db.VarChar(200)
+  siteUrl  String @db.VarChar(2048)
+
+  locale   String @default("pl-PL") @db.VarChar(20)
+  timezone String @default("Europe/Warsaw") @db.VarChar(100)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  seo SiteSeo?
+}
+
+// ======================================================
+// SITE SEO
+// ======================================================
+
+/// SEO mặc định cho toàn bộ website.
+///
+/// Đây là child của SiteSetting.
+///
+/// Nếu entity/page cụ thể không khai báo SEO riêng,
+/// application layer sau này có thể fallback về SiteSeo.
+model SiteSeo {
+  id String @id @default(cuid())
+
+  siteKey SingletonKey @unique @default(PRIMARY)
+
+  title         String? @db.VarChar(255)
+  titleTemplate String? @db.VarChar(255)
+  description   String? @db.VarChar(500)
+
+  /// Chỉ dùng khi muốn override canonical mặc định.
+  /// Nếu null, application sẽ tự tạo canonical từ siteUrl + pathname.
+  canonicalUrl String? @db.VarChar(2048)
+
+  openGraphTitle       String? @db.VarChar(255)
+  openGraphDescription String? @db.VarChar(500)
+  openGraphImageUrl    String? @db.VarChar(2048)
+
+  robotsIndex  Boolean @default(true)
+  robotsFollow Boolean @default(true)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  site SiteSetting @relation(fields: [siteKey], references: [key], onDelete: Cascade, onUpdate: Cascade)
+}
+
+// ======================================================
+// STATIC PAGE
+// ======================================================
+
+/// Các trang nội dung tĩnh.
+///
+/// Ví dụ:
+/// - /o-nas
+/// - /kontakt
+/// - /regulamin
+/// - /polityka-prywatnosci
+///
+/// Đây chỉ là module generic của base project.
+model StaticPage {
+  id String @id @default(cuid())
+
+  title String @db.VarChar(255)
+
+  /// Không cho phép hai trang có cùng slug.
+  slug String @unique @db.VarChar(200)
+
+  content String @db.Text
+
+  status StaticPageStatus @default(DRAFT)
+
+  publishedAt DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  seo StaticPageSeo?
+
+  @@index([status])
+  @@index([status, publishedAt])
+  @@index([createdAt])
+}
+
+// ======================================================
+// STATIC PAGE SEO
+// ======================================================
+
+/// SEO chỉ thuộc về StaticPage.
+///
+/// pageId có @unique nên quan hệ này là 1-1:
+///
+/// StaticPage 1 -> 0..1 StaticPageSeo
+///
+/// Prisma/PostgreSQL yêu cầu foreign key phía child phải unique
+/// để tạo quan hệ one-to-one thực sự.
+model StaticPageSeo {
+  id String @id @default(cuid())
+
+  pageId String @unique
+
+  title       String? @db.VarChar(255)
+  description String? @db.VarChar(500)
+
+  /// Override nếu page cần canonical khác URL tự sinh.
+  canonicalUrl String? @db.VarChar(2048)
+
+  openGraphTitle       String? @db.VarChar(255)
+  openGraphDescription String? @db.VarChar(500)
+  openGraphImageUrl    String? @db.VarChar(2048)
+
+  robotsIndex  Boolean @default(true)
+  robotsFollow Boolean @default(true)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  page StaticPage @relation(fields: [pageId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+}
