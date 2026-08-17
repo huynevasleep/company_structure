@@ -16,7 +16,7 @@ import { AdminNavigationLinks } from "./admin-navigation-links";
 
 export function AdminSidebar() {
   return (
-    <Sidebar side="left" collapsible="offcanvas" className="border-r">
+    <Sidebar side="left" collapsible="icon" className="border-r">
       <SidebarHeader className="border-b">
         <Link
           href="/adminphs/dashboard"

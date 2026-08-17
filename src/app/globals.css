@@ -50,6 +50,10 @@ body {
   --admin-nav-hover: #f1f5f9;
   --admin-nav-active: #e2e8f0;
 
+  /* Analytics chart */
+  --admin-chart-visitors: #d9c45f;
+  --admin-chart-grid: #e5e7eb;
+
   min-height: 100vh;
 
   background-color: var(--admin-background);

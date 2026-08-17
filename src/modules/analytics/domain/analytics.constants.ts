@@ -1,0 +1,13 @@
+export const ANALYTICS_VISITOR_COOKIE = "phs_visitor";
+
+export const ANALYTICS_VISITOR_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+
+export const ANALYTICS_ONLINE_WINDOW_SECONDS = 60;
+
+export const ANALYTICS_HEARTBEAT_INTERVAL_MS = 30_000;
+
+export const ANALYTICS_DASHBOARD_REFRESH_MS = 15_000;
+
+export const ANALYTICS_CHART_DAYS = 14;
+
+export const ANALYTICS_DEFAULT_TIMEZONE = "Europe/Warsaw";
